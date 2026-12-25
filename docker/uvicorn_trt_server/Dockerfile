@@ -23,7 +23,7 @@ RUN python3 -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 # install python dependencies & libs
-RUN pip install pip==24.0
+RUN pip install pip==26.3.1
 RUN pip install wheel
 COPY ./requirements.txt "$WORKDIR/requirements.txt"
 RUN pip install --no-cache-dir --default-timeout=100 -r "$WORKDIR/requirements.txt"

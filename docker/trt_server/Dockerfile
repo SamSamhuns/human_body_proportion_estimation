@@ -19,7 +19,7 @@ RUN python3 -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 # install python dependencies
-RUN pip install tritonclient[grpc]==2.60.0
+RUN pip install tritonclient[grpc]==2.76.0
 
 # copy all model files into docker container
 RUN mkdir -p "${WORKDIR}/models"
