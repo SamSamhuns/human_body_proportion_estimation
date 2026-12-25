@@ -52,7 +52,8 @@ class ModelProcessTask:
         threshold = self.input_data.threshold
         person_height = self.input_data.person_height
 
-        result = self.func(
+        # one input image gives one result
+        [result] = self.func(
             input_image_file,
             det_threshold=threshold,
             person_height=[person_height],
@@ -60,15 +61,12 @@ class ModelProcessTask:
             debug=False,
         )
         self.response_data["code"] = "success"
-        if result == -1 or len(result) == 0 or len(result[0]) < 3:
+        if result.body_lengths:
+            self.response_data["msg"] = "human body proportion estimation complete"
+            body_proportion_lengths = result.body_lengths[0]
+        else:
             self.response_data["msg"] = "No humans detected"
             body_proportion_lengths = {}
-        else:
-            self.response_data["msg"] = "human body proportion estimation complete"
-            body_proportion_lengths = result[0][2]
-            body_proportion_lengths = {
-                k: float(v) for k, v in body_proportion_lengths.items()
-            }
 
         self.response_data["body_proportion_lengths_(cm)"] = body_proportion_lengths
 
@@ -105,6 +103,7 @@ async def body_proportion_length_est_file(
 
     Returns:
         dict: The response data containing the estimation result or an error message.
+            The length of a body part that is not visible is null.
     """
     response_data = {}
     try:
@@ -123,9 +122,7 @@ async def body_proportion_length_est_file(
     except Exception as e:
         traceback.print_exc()
         print(e)
-        response_data["msg"] = (
-            "Failed to run inference on image. Please use an image with one fully visible human."
-        )
+        response_data["msg"] = "Failed to run inference on image"
         response_data["code"] = "failed"
     return response_data
 

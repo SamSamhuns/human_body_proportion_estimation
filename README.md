@@ -49,18 +49,17 @@ bash scripts/run_docker_uvicorn_fastapi_server.sh -h EXPOSED_HTTP_PORT # Wait fo
 docker compose build trt_server
 ```
 
-Use [poetry](https://python-poetry.org/) to install requirements (Recommended):
+Use [poetry](https://python-poetry.org/) to install the requirements from `poetry.lock`:
 
 ```shell
 poetry install
 ```
 
-Or, use [pip](https://pip.pypa.io/en/stable/) to install requirements:
+To run the tests (no triton-server is necessary):
 
 ```shell
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+poetry install --with test
+poetry run pytest
 ```
 
 ### Run triton-server container and test
@@ -68,9 +67,9 @@ pip install -r requirements.txt
 ```shell
 bash scripts/run_docker_triton_server.sh -p 8081 # 8081 is the exposed GRPC port. Wait for model loading (60s)
 # test to verify working container
-python human_body_length_est/person_det_pose_edet4_trtserver.py -i <MEDIA_PATH> -g <GRPC_SERVER_PORT>
+poetry run python human_body_length_est/person_det_pose_edet4_trtserver.py -i <MEDIA_PATH> -g <GRPC_SERVER_PORT>
 # to start the uvicorn server, default port is 8080
-PYTHONPATH="./human_body_length_est" python uvicorn_server/server.py [EXPOSED_HTTP_PORT]
+PYTHONPATH="./human_body_length_est" poetry run python uvicorn_server/server.py [EXPOSED_HTTP_PORT]
 ```
 
 ## CPU mode

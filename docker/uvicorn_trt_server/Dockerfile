@@ -22,11 +22,14 @@ ENV VIRTUAL_ENV="${WORKDIR}/venv"
 RUN python3 -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# install python dependencies & libs
-RUN pip install pip==26.3.1
-RUN pip install wheel
-COPY ./requirements.txt "$WORKDIR/requirements.txt"
-RUN pip install --no-cache-dir --default-timeout=100 -r "$WORKDIR/requirements.txt"
+# install poetry in its own venv, so that its packages do not mix with the project
+RUN python3 -m venv /opt/poetry \
+    && /opt/poetry/bin/pip install --no-cache-dir poetry==2.4.1
+
+# install the exact versions from poetry.lock into $VIRTUAL_ENV
+COPY pyproject.toml poetry.lock "${WORKDIR}/"
+RUN /opt/poetry/bin/poetry install --only main --no-root --no-interaction \
+    && rm -rf /root/.cache/pypoetry
 
 # copy all model files into docker container
 RUN mkdir -p "${WORKDIR}/models"
