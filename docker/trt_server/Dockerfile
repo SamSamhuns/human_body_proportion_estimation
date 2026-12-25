@@ -8,18 +8,10 @@ ENV WORKDIR="/cv_root"
 
 # install opencv reqs
 RUN apt-get update -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends python3-venv ffmpeg libsm6 libxext6 vim \
+    && apt-get install -y --no-install-recommends ffmpeg libsm6 libxext6 vim \
     && apt-get clean
 
 WORKDIR ${WORKDIR}
-
-# setup virtual env for python
-ENV VIRTUAL_ENV="${WORKDIR}/venv"
-RUN python3 -m venv $VIRTUAL_ENV
-ENV PATH="$VIRTUAL_ENV/bin:$PATH"
-
-# install python dependencies
-RUN pip install tritonclient[grpc]==2.76.0
 
 # copy all model files into docker container
 RUN mkdir -p "${WORKDIR}/models"

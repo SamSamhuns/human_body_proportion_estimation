@@ -5,35 +5,19 @@ from io import BytesIO
 from PIL import Image
 
 import tritonclient.grpc as grpcclient
-from tritonclient.utils import InferenceServerException
 
 
 def get_client_and_model_metadata_config(FLAGS):
-    try:
-        # Create gRPC client for communicating with the server
-        triton_client = grpcclient.InferenceServerClient(
-            url=FLAGS.url, verbose=FLAGS.verbose
-        )
-    except Exception as e:
-        print("client creation failed: " + str(e))
-        return -1
-
-    try:
-        model_metadata = triton_client.get_model_metadata(
-            model_name=FLAGS.model_name, model_version=FLAGS.model_version
-        )
-    except InferenceServerException as e:
-        print("failed to retrieve the metadata: " + str(e))
-        return -1
-
-    try:
-        model_config = triton_client.get_model_config(
-            model_name=FLAGS.model_name, model_version=FLAGS.model_version
-        )
-    except InferenceServerException as e:
-        print("failed to retrieve the config: " + str(e))
-        return -1
-
+    # Create gRPC client for communicating with the server
+    triton_client = grpcclient.InferenceServerClient(
+        url=FLAGS.url, verbose=FLAGS.verbose
+    )
+    model_metadata = triton_client.get_model_metadata(
+        model_name=FLAGS.model_name, model_version=FLAGS.model_version
+    )
+    model_config = triton_client.get_model_config(
+        model_name=FLAGS.model_name, model_version=FLAGS.model_version
+    )
     return triton_client, model_metadata, model_config
 
 
@@ -141,6 +125,8 @@ def extract_data_from_media(FLAGS, preprocess_func, media_filenames, w, h):
                 cap.release()
             except Exception as e:
                 print(f"{e}. Failed to process video {filename}")
+    if not image_data:
+        raise ValueError("No input image or video could be read")
     return image_data, all_req_imgs_orig, all_req_imgs_orig_size, fps
 
 
@@ -174,23 +160,18 @@ def get_inference_responses(image_data_list, FLAGS, trt_inf_data):
             for in_data in image_data_list[1:]:
                 input_image_data.append(in_data)
         # Send request
-        try:
-            for inputs, outputs, model_name, model_version in requestGenerator(
-                input_image_data, input_name, output_name, input_dtype, FLAGS
-            ):
-                sent_count += 1
-                responses.append(
-                    triton_client.infer(
-                        FLAGS.model_name,
-                        inputs,
-                        request_id=str(sent_count),
-                        model_version=FLAGS.model_version,
-                        outputs=outputs,
-                    )
+        for inputs, outputs, model_name, model_version in requestGenerator(
+            input_image_data, input_name, output_name, input_dtype, FLAGS
+        ):
+            sent_count += 1
+            responses.append(
+                triton_client.infer(
+                    FLAGS.model_name,
+                    inputs,
+                    request_id=str(sent_count),
+                    model_version=FLAGS.model_version,
+                    outputs=outputs,
                 )
-
-        except InferenceServerException as e:
-            print("inference failed: " + str(e))
-            return -1
+            )
 
     return responses

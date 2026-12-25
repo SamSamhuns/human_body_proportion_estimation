@@ -61,10 +61,9 @@ def run_demo_pose_est(
     if FLAGS.debug:
         print(f"Running model {FLAGS.model_name}")
 
-    model_info = get_client_and_model_metadata_config(FLAGS)
-    if model_info == -1:  # error getting model info
-        return -1
-    triton_client, model_metadata, model_config = model_info
+    triton_client, model_metadata, model_config = get_client_and_model_metadata_config(
+        FLAGS
+    )
 
     max_batch_size, input_name, output_name, c, h, w, format, dtype = parse_model_grpc(
         model_metadata, model_config.config
@@ -97,10 +96,6 @@ def run_demo_pose_est(
     image_data, all_reqested_images_orig, all_req_imgs_orig_size, fps = (
         extract_data_from_media(FLAGS, preprocess_dtype, filenames, w, h)
     )
-
-    if len(image_data) == 0:
-        print("Image data was missing")
-        return -1
 
     trt_inf_data = (triton_client, input_name, output_name, dtype, max_batch_size)
     # get inference results

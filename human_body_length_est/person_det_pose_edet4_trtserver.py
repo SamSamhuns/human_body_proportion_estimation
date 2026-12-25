@@ -1,4 +1,5 @@
 from functools import partial
+from typing import List, NamedTuple
 import time
 import os
 
@@ -10,12 +11,20 @@ from modules.utils import (
     resize_maintaining_aspect,
     plot_one_box,
 )
-from modules.pose_estimator import PoseEstimator
+from modules.pose_estimator import BodyLengths, PoseEstimator
 
 import numpy as np
 import cv2
 
 FLAGS = Flag_config()
+
+
+class PoseResult(NamedTuple):
+    """Result for one image or video frame"""
+
+    boxes: np.ndarray
+    heatmaps: np.ndarray
+    body_lengths: List[BodyLengths]  # one item for each person, empty if no person
 
 
 def preprocess(img, width=640, height=480, new_type=np.uint8):
@@ -43,10 +52,10 @@ def run_pdet_pose(
     save_result_dir=None,
     grpc_port="8994",
     debug=True,
-):
+) -> List[PoseResult]:
     """
     Run pose detection & heatmap extraction on media file and
-    return pose estimate keypoints, score, heatmap and estimates of body parts based on height in cm.
+    return one PoseResult for each image or frame. Body lengths are in cm, based on person_height.
     """
     FLAGS.media_filename = media_filename
     FLAGS.model_name = model_name
@@ -94,10 +103,9 @@ def run_pdet_pose(
     if FLAGS.debug:
         print(f"Running model {FLAGS.model_name}")
 
-    model_info = get_client_and_model_metadata_config(FLAGS)
-    if model_info == -1:  # error getting model info
-        return -1
-    triton_client, model_metadata, model_config = model_info
+    triton_client, model_metadata, model_config = get_client_and_model_metadata_config(
+        FLAGS
+    )
 
     max_batch_size, input_name, output_name, h, w, c, format, dtype = parse_model_grpc(
         model_metadata, model_config.config
@@ -131,10 +139,6 @@ def run_pdet_pose(
         extract_data_from_media(FLAGS, preprocess_dtype, filenames, w, h)
     )
 
-    if len(image_data) == 0:
-        print("Image data was missing")
-        return []
-
     trt_inf_data = (triton_client, input_name, output_name, dtype, max_batch_size)
     # expand the coords of the bbox to send more info to pose extractor
     x_expand = w // 17 if w is not None else image_data[0].shape[0] // 17
@@ -157,10 +161,11 @@ def run_pdet_pose(
         )
 
     counter = 0
-    box_hmap_list = []
+    results = []
     for response in responses:
         boxes, heatmaps = postprocess(response, output_name)
-        box_hmap_list.append([boxes, heatmaps])
+        result = PoseResult(boxes, heatmaps, [])
+        results.append(result)
 
         # display boxes on image array
         if FLAGS.result_save_dir is not None:
@@ -199,10 +204,10 @@ def run_pdet_pose(
             height_pixel = y2 - y1
             height_cm = FLAGS.p_height[min(i, len(FLAGS.p_height) - 1)]
             pixel_to_cm = height_cm / height_pixel
-            dist_dict = PoseEstimator.get_keypoint_dist_dict(
+            body_lengths = PoseEstimator.get_keypoint_dist_dict(
                 pixel_to_cm, keypts, ignored_kp_idx=ig_kp_idx
             )
-            box_hmap_list[-1].append(dist_dict)
+            result.body_lengths.append(body_lengths)
 
             if FLAGS.result_save_dir is not None:
                 # uncomment to plot bounding boxes
@@ -240,12 +245,12 @@ def run_pdet_pose(
     if FLAGS.debug:
         print(f"Time to process {counter} image(s)={time.time() - start_time:.3f}s")
 
-    return box_hmap_list
+    return results
 
 
 def main():
     args = parse_arguments("Person Detection and Pose Estimation")
-    box_hmap_list = run_pdet_pose(
+    results = run_pdet_pose(
         args.input_path,
         model_name="ensemble_edet4_person_det_pose",
         inference_mode=args.media_type,
@@ -254,7 +259,7 @@ def main():
         grpc_port=args.grpc_port,
         debug=args.debug,
     )
-    print(box_hmap_list)
+    print(results)
 
 
 if __name__ == "__main__":

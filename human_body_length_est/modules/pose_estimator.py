@@ -3,8 +3,10 @@ import onnxruntime
 import numpy as np
 import cv2
 
-from typing import Dict
+from typing import Dict, Optional
 
+# length in cm for each body part, None if the part is not visible
+BodyLengths = Dict[str, Optional[float]]
 
 IDX_TO_KEYPOINTS = {
     0: "nose",
@@ -193,15 +195,6 @@ class PoseEstimator:
         return name_kp_dict
 
     @staticmethod
-    def _calc_dist_betw_keypts(kp_dict: Dict[str, tuple]) -> None:
-        for part_name, part_kp in kp_dict.items():
-            if part_kp is not None:  # if required points are not missing
-                p1, p2 = map(np.asarray, part_kp)
-                kp_dict[part_name] = np.linalg.norm(p1 - p2)
-            else:
-                kp_dict[part_name] = 0  # part was not visible
-
-    @staticmethod
     def _draw_line_bet_keypts(
         kp_dict: Dict[str, tuple], frame: np.ndarray, color: tuple, thickness: int
     ) -> None:
@@ -212,19 +205,17 @@ class PoseEstimator:
                 cv2.line(frame, p1, p2, color, thickness)
 
     @staticmethod
-    def get_keypoint_dist_dict(
-        pixel_to_cm, keypts, ignored_kp_idx=None
-    ) -> Dict[str, float]:
+    def get_keypoint_dist_dict(pixel_to_cm, keypts, ignored_kp_idx=None) -> BodyLengths:
         # get connec name, end point name + end point coord dict
         name_kp_dict = PoseEstimator._get_kp_dict(keypts, ignored_kp_idx)
-        # replace dict point names with their dist
-        PoseEstimator._calc_dist_betw_keypts(name_kp_dict)
-        # conv pixels values to cm
-        dist_dict = {
-            k: v * pixel_to_cm if v > 0 else "Part not visible"
-            for k, v in name_kp_dict.items()
-        }
-        return dist_dict
+        lengths = dict.fromkeys(name_kp_dict)
+        for part_name, part_kp in name_kp_dict.items():
+            if part_kp is not None:  # if required points are not missing
+                p1, p2 = map(np.asarray, part_kp)
+                dist = np.linalg.norm(p1 - p2)
+                if dist > 0:
+                    lengths[part_name] = float(dist * pixel_to_cm)
+        return lengths
 
     @staticmethod
     def draw_skeleton_from_keypts(
